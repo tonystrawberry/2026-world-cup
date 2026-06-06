@@ -35,9 +35,11 @@ erDiagram
     bigint match_id FK
     integer event_type
     integer minute
-    integer sequence UK_per_match
+    integer sequence
   }
 ```
+
+*Diagram note:* `sequence` is unique per match (DB index on `[match_id, sequence]`). Mermaid only supports `PK`, `FK`, and `UK` as single-word keys — not composite constraints like `UK_per_match`.
 
 **`Match#status`** is an enum in [`api/app/models/match.rb`](../api/app/models/match.rb):
 
