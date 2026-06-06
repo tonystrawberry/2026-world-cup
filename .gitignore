@@ -1,0 +1,28 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Ruby / Rails
+api/.bundle/
+api/log/
+api/tmp/
+api/storage/
+api/vendor/bundle/
+api/*.gem
+api/.env
+api/.env.*
+
+# Node / Next.js
+web/node_modules/
+web/.next/
+web/out/
+web/.env.local
+web/.env*.local
+web/npm-debug.log*
+web/yarn-debug.log*
+web/yarn-error.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp

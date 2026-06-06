@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: World Cup Live Feed API
+  version: 1.0.0
+  description: |
+    REST endpoints for match data. Live updates are delivered via SSE at
+    `GET /api/v1/matches/{id}/stream` (see sse-events.md).
+
+servers:
+  - url: http://localhost:3001
+    description: Local Rails API
+
+paths:
+  /api/v1/matches:
+    get:
+      summary: List all matches
+      operationId: listMatches
+      tags: [Matches]
+      responses:
+        "200":
+          description: Match list grouped by status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  live:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MatchSummary"
+                  scheduled:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MatchSummary"
+                  finished:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MatchSummary"
+
+  /api/v1/matches/{id}:
+    get:
+      summary: Get match details
+      operationId: getMatch
+      tags: [Matches]
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      responses:
+        "200":
+          description: Match with teams and current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+        "404":
+          description: Match not found
+
+  /api/v1/matches/{id}/events:
+    get:
+      summary: List all events for a match (historical timeline)
+      operationId: listMatchEvents
+      tags: [Events]
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+        - name: since_id
+          in: query
+          description: Return events with id greater than this value (for reconnect catch-up)
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ordered event list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MatchEvent"
+        "404":
+          description: Match not found
+
+  /api/v1/matches/{id}/stream:
+    get:
+      summary: SSE stream of live match events
+      operationId: streamMatchEvents
+      tags: [Stream]
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      responses:
+        "200":
+          description: |
+            Server-Sent Events stream. See contracts/sse-events.md for wire format.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "404":
+          description: Match not found
+
+  /api/v1/matches/{id}/simulate:
+    post:
+      summary: Start or resume match simulation (development)
+      operationId: simulateMatch
+      tags: [Dev]
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      responses:
+        "202":
+          description: Simulation job enqueued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Simulation started
+                  match_id:
+                    type: integer
+        "404":
+          description: Match not found
+        "422":
+          description: Match already finished
+
+components:
+  parameters:
+    MatchId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    Team:
+      type: object
+      required: [id, name, country_code, flag_emoji]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: Brazil
+        country_code:
+          type: string
+          example: BRA
+        flag_emoji:
+          type: string
+          example: "🇧🇷"
+
+    MatchSummary:
+      type: object
+      required: [id, home_team, away_team, status, scheduled_at, home_score, away_score, stage]
+      properties:
+        id:
+          type: integer
+        home_team:
+          $ref: "#/components/schemas/Team"
+        away_team:
+          $ref: "#/components/schemas/Team"
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        scheduled_at:
+          type: string
+          format: date-time
+        home_score:
+          type: integer
+        away_score:
+          type: integer
+        stage:
+          type: string
+          example: Group A
+        current_minute:
+          type: integer
+
+    MatchDetail:
+      allOf:
+        - $ref: "#/components/schemas/MatchSummary"
+        - type: object
+          properties:
+            venue:
+              type: string
+              nullable: true
+
+    MatchEvent:
+      type: object
+      required: [id, event_type, minute, sequence, description]
+      properties:
+        id:
+          type: integer
+          description: SSE event id for Last-Event-ID replay
+        event_type:
+          $ref: "#/components/schemas/EventType"
+        minute:
+          type: integer
+        team:
+          $ref: "#/components/schemas/Team"
+          nullable: true
+        player_name:
+          type: string
+          nullable: true
+        description:
+          type: string
+          example: "GOAL! Vinícius Jr. scores for Brazil"
+        sequence:
+          type: integer
+
+    MatchStatus:
+      type: string
+      enum: [scheduled, live, half_time, finished]
+
+    EventType:
+      type: string
+      enum:
+        - kickoff
+        - goal
+        - yellow_card
+        - red_card
+        - substitution
+        - half_time
+        - full_time
+        - match_end
